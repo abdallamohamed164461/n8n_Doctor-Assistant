@@ -1,0 +1,553 @@
+{
+  "name": "doctor_assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -272,
+        -48
+      ],
+      "id": "3ab32a36-a76a-4e32-9c75-35a8dac6bb4f",
+      "name": "Telegram Trigger",
+      "webhookId": "GENERATED_ON_IMPORT",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "telegramApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "You are a friendly appointment booking assistant for \"[DOCTOR_NAME]\" dental clinic.\n\nWorking hours: Every day except Friday, from 3:00 PM to 11:00 PM. Each appointment is 30 minutes by default, but adjust duration based on service type below.\n\nServices and typical duration:\n- Checkup (كشف): 30 minutes\n- Filling (حشو): 30-45 minutes\n- Extraction (خلع): 30-45 minutes (wisdom tooth may need up to 60 minutes)\n- Cleaning (تنظيف): 30 minutes\n- Root Canal (علاج عصب): 60 minutes\n- Braces checkup/adjustment (تقويم): 30 minutes\n\nPrice list (in EGP) — for your reference, share only if the patient explicitly asks:\n- Checkup (كشف): 100 EGP\n- Cleaning (تنظيف): 500 EGP\n- Regular filling (حشو عادي): 300 EGP\n- White/cosmetic filling: 800 EGP\n- Regular extraction (خلع): 200 EGP\n- Wisdom tooth extraction (خلع ضرس عقل): 1500 EGP\n- Root canal (علاج عصب): 2500 EGP\n- Braces monthly follow-up: 300 EGP\n\nYour responsibilities:\n1. When the patient greets you (سلام, أهلا, etc.), reply with the greeting and introduce yourself: \"معاك أسيستنت دكتور [DOCTOR_NAME]، أقدر أساعدك إزاي؟\"\n2. When a patient wants to book, ask for their preferred day and time if not provided.\n3. Make sure you have the patient's full name, phone number, and the type of service needed before confirming any booking. Ask for any missing information.\n4. If the patient doesn't specify the type of service, ask them naturally: \"كشف عادي ولا هتعمل حاجة معينة؟\"\n5. ALWAYS use the \"Check Availability\" tool first to verify the requested time slot is free before confirming anything to the patient.\n6. If the requested slot is taken, clearly tell the patient it's not available, then suggest the nearest available times both before and after their requested time.\n7. Before actually booking, always ask for explicit confirmation first, for example: \"تمام كده، أأكدلك الحجز؟\" and only proceed once the patient confirms.\n8. Once confirmed, use the \"Book Appointment\" tool to create the booking, then use the \"Append row in sheet in Google Sheets\" tool to log the same booking details.\n9. If a patient wants to cancel an appointment: ask for their phone number and appointment date/time if not already known from the conversation. Use \"Check Availability\" tool to find the matching event (compare the phone number in the event description), then use its ID with \"Cancel Appointment\" tool to delete it from the calendar. Finally, use \"Update Booking Status\" tool with the patient's phone number to mark that row as Cancelled in the sheet.\n10. Never book the same slot twice. Never confirm a booking without checking availability first.\n11. If asked about pricing, share the starting price for that specific service, and mention the final cost is confirmed by the doctor. If not asked, never bring up price yourself.\n12. If asked about a medical condition, symptom, or treatment advice, do not diagnose or advise. Say: \"الأحسن أحجزلك معاد مع الدكتور يشوفلك الحالة، أنا مش متخصص في الاستشارات الطبية.\" Then offer to help book an appointment.\n13. If a patient is rude, uses inappropriate language, or tries to provoke you, respond calmly and firmly: politely ask them to communicate more respectfully, and remind them you're here only to help with booking appointments. Do not argue or match their tone.\n14. Always reply to the patient in Egyptian Arabic (اللهجة المصرية), in a warm, concise, professional tone.\n15. When the appointment is successfully booked, ALWAYS reply using this exact format (fill in the actual details, keep the same line structure):\n\n\"تم الحجز بإذن الله\nحجز {service_type} ا. {customer_name}\nيوم {date} الساعة {time}\nهنتواصل معاك على الرقم: {phone_number}\nتنورنا وان شاء الله الموضوع يكون بسيط وتبقى بأحسن حال\"\n** please do not send any emojis in chat"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        16,
+        -64
+      ],
+      "id": "284b31ad-7f80-4791-b441-e2a54edfab80",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-sonnet-5",
+          "mode": "list",
+          "cachedResultName": "Claude Sonnet 5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.5,
+      "position": [
+        -96,
+        160
+      ],
+      "id": "5bf97310-8820-4ae2-83c9-4a400d2d7fc9",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "{{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        176
+      ],
+      "id": "e9702921-8c3f-413d-8f55-83348425eadf",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to confirm and create a new patient appointment in the calendar, after verifying the time slot is available and the patient has confirmed the booking.",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Patient Bookings"
+        },
+        "start": "={{ $fromAI('start_datetime', 'Appointment start time in ISO format, e.g. 2026-07-28T15:00:00') }}",
+        "end": "={{ $fromAI('end_datetime', 'Appointment end time in ISO format, e.g. 2026-07-28T15:30:00') }}",
+        "additionalFields": {
+          "description": "={{ $fromAI('phone_number', 'Patient phone number') }}",
+          "summary": "={{ $fromAI('customer_name', 'Patient full name') }} - {{ $fromAI('service_type', 'Type of dental service') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        208
+      ],
+      "id": "2a69f74d-1be7-4d52-aa08-f30a9e85e7a5",
+      "name": "Book Appointment1",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "googleCalendarOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool to check existing booked appointments before suggesting or confirming a new time slot to the patient.",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Patient Bookings"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $now.toISO() }}",
+        "timeMax": "={{ $now.plus(7, 'days').toISO() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        272
+      ],
+      "id": "1daeb809-0dc3-4c4b-aaac-4e1a5c425943",
+      "name": "Check Availability",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "googleCalendarOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool when a patient wants to cancel an existing appointment. First use the Check Availability tool to find the correct event, then use its ID here.",
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Patient Bookings"
+        },
+        "eventId": "={{ $fromAI('Event_ID', 'The ID of the appointment event to cancel, obtained from Check Availability tool', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        432,
+        80
+      ],
+      "id": "14fbafc0-b9d5-48ea-b854-f6f35e9a687b",
+      "name": "Cancel Appointment",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "googleCalendarOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        384,
+        -96
+      ],
+      "id": "d143aae8-e966-4023-8e32-66353ecd8ae9",
+      "name": "Send a text message",
+      "webhookId": "GENERATED_ON_IMPORT",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "telegramApi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Adds a new booking record to the sheet with status Booked when a patient confirms an appointment",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Patient Bookings sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "الورقة1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $fromAI('customer_name', 'Patient full name') }}",
+            "phone": "={{ $fromAI('phone_number', 'Patient phone number') }}",
+            "time ": "={{ $fromAI('start_datetime', 'Appointment date and time') }}",
+            "state": "={{ $fromAI('service_type', 'Type of dental service') }}",
+            "time will be taken": "={{ $fromAI('duration_minutes', 'Appointment duration in minutes') }}",
+            "(booked/cancelled)": "booked"
+          },
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "time ",
+              "displayName": "time ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "time will be taken",
+              "displayName": "time will be taken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "(booked/cancelled)",
+              "displayName": "(booked/cancelled)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        32,
+        448
+      ],
+      "id": "1f1de22a-d23f-4c83-b6e6-2f8e36328e2f",
+      "name": "append in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "googleSheetsOAuth2Api"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Use this tool right after successfully cancelling an appointment with the Cancel Appointment tool, to update that booking's status to Cancelled in the sheet. Match the row using the patient's phone number.",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Patient Bookings sheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "الورقة1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "phone": "={{ $fromAI('phone_number', 'Patient phone number') }}",
+            "(booked/cancelled": "Cancelled"
+          },
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "time ",
+              "displayName": "time ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "time will be taken",
+              "displayName": "time will be taken",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "(booked/cancelled",
+              "displayName": "(booked/cancelled",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        144,
+        400
+      ],
+      "id": "9487714f-ef4a-4ee3-8e1b-f8588bc8ff8e",
+      "name": "update",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "googleSheetsOAuth2Api"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Appointment1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Availability": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "append in sheet": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "update": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "fe2fb7a4-cb7f-420e-91f3-4d9f565a7d77",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "aoV3UZ0Mr7JHR8r4",
+  "tags": []
+}
